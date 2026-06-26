@@ -1,0 +1,12 @@
+# Simulation executable
+sim
+
+# GTKWave output
+*.vcd
+
+# Temporary files
+*.log
+*.tmp
+
+# Backup files
+*~
