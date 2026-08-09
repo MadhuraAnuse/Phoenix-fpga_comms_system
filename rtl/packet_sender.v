@@ -11,111 +11,99 @@ module packet_sender
     input  wire        tx_busy,
 
     output reg         tx_start,
-    output reg [7:0]   tx_data,
+    output reg  [7:0]  tx_data,
 
     output reg         done
 );
 
-    //--------------------------------------------------
-    // FSM States
-    //--------------------------------------------------
+    // One-hot FSM
+    localparam IDLE       = 6'b000001;
+    localparam START_HIGH = 6'b000010;
+    localparam WAIT_HIGH  = 6'b000100;
+    localparam START_LOW  = 6'b001000;
+    localparam WAIT_LOW   = 6'b010000;
+    localparam FINISH     = 6'b100000;
 
-    localparam IDLE       = 3'd0;
-    localparam SEND_HIGH  = 3'd1;
-    localparam WAIT_HIGH  = 3'd2;
-    localparam SEND_LOW   = 3'd3;
-    localparam WAIT_LOW   = 3'd4;
-    localparam FINISH     = 3'd5;
-
-    reg [2:0] state;
-
-    //--------------------------------------------------
+    reg [5:0] state;
 
     always @(posedge clk)
     begin
 
-        if(rst)
+        if (rst)
         begin
             state    <= IDLE;
-            tx_start <= 0;
-            tx_data  <= 0;
-            done     <= 0;
+            tx_start <= 1'b0;
+            tx_data  <= 8'h00;
+            done     <= 1'b0;
         end
 
         else
         begin
 
-            tx_start <= 0;
-            done     <= 0;
+            tx_start <= 1'b0;
+            done     <= 1'b0;
 
-            case(state)
+            case (state)
 
-            //----------------------------------
-            IDLE
-            //----------------------------------
+                IDLE:
+                begin
+                    if (start)
+                    begin
+                        state <= START_HIGH;
+                    end
+                end
 
-            IDLE:
-            begin
-                if(start)
-                    state <= SEND_HIGH;
-            end
+                START_HIGH:
+                begin
+                    tx_data  <= packet_in[15:8];
+                    tx_start <= 1'b1;
+                    state    <= WAIT_HIGH;
+                end
 
-            //----------------------------------
-            SEND HIGH BYTE
-            //----------------------------------
+                // Wait for UART TX to actually start
+                WAIT_HIGH:
+                begin
+                    if (tx_busy)
+                    begin
+                        state <= START_LOW;
+                    end
+                end
 
-            SEND_HIGH:
-            begin
-                tx_data  <= packet_in[15:8];
-                tx_start <= 1'b1;
-                state    <= WAIT_HIGH;
-            end
+                // Wait for first byte to finish,
+                // then launch second byte
+                START_LOW:
+                begin
+                    if (!tx_busy)
+                    begin
+                        tx_data  <= packet_in[7:0];
+                        tx_start <= 1'b1;
+                        state    <= WAIT_LOW;
+                    end
+                end
 
-            //----------------------------------
-            WAIT HIGH
-            //----------------------------------
+                // Wait for second byte to start
+                WAIT_LOW:
+                begin
+                    if (tx_busy)
+                    begin
+                        state <= FINISH;
+                    end
+                end
 
-            WAIT_HIGH:
-            begin
-                if(!tx_busy)
-                    state <= SEND_LOW;
-            end
+                // Wait for second byte to finish
+                FINISH:
+                begin
+                    if (!tx_busy)
+                    begin
+                        done  <= 1'b1;
+                        state <= IDLE;
+                    end
+                end
 
-            //----------------------------------
-            SEND LOW BYTE
-            //----------------------------------
-
-            SEND_LOW:
-            begin
-                tx_data  <= packet_in[7:0];
-                tx_start <= 1'b1;
-                state    <= WAIT_LOW;
-            end
-
-            //----------------------------------
-            WAIT LOW
-            //----------------------------------
-
-            WAIT_LOW:
-            begin
-                if(!tx_busy)
-                    state <= FINISH;
-            end
-
-            //----------------------------------
-            FINISH
-            //----------------------------------
-
-            FINISH:
-            begin
-                done  <= 1'b1;
-                state <= IDLE;
-            end
-
-            //----------------------------------
-
-            default:
-                state <= IDLE;
+                default:
+                begin
+                    state <= IDLE;
+                end
 
             endcase
 
