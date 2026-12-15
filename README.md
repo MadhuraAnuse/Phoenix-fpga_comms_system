@@ -1,6 +1,6 @@
 **FPGA based digital communication system**
 
-Phoenix is a Verilog based digital communication system that combines UART, CRC-8 for error detection and (7,4) Hamming for error correction.
+Echo is a Verilog based digital communication system that combines UART, CRC-8 for error detection and (7,4) Hamming for error correction.
 
 _Features_
 1. UART transmitter and receiver
